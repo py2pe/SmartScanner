@@ -1,0 +1,196 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SmartScanner by Junior</title><style>
+canvas.spectrum{width:100%;height:118px;background:#0b1420;border:1px solid #2b394a;border-radius:7px;display:block;margin:12px 0 4px}.settings{flex-wrap:wrap}
+:root{color-scheme:dark;--bg:#0b111b;--panel:#172232;--border:#2b394a;--muted:#99aec4;--text:#edf4fb;--accent:#65ddb1}*{box-sizing:border-box}body{background:var(--bg);color:var(--text);font:15px system-ui;margin:0}main{max-width:1200px;margin:auto;padding:25px}header{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap}h1{font-size:26px;margin:0;letter-spacing:-.5px}h2{margin:25px 0 12px;font-size:19px}small,.muted{color:var(--muted)}.badge{padding:7px 12px;background:#203b38;color:#86edbf;border-radius:20px;font-size:12px}#warn{padding:12px 15px;border:1px solid #735c38;background:#292419;border-radius:9px;color:#f2d6a0;margin:16px 0}#receivers{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.card{border:1px solid var(--border);border-radius:12px;background:var(--panel);padding:17px}.top{display:flex;justify-content:space-between;align-items:center}.range{font-size:23px;font-weight:650;margin:9px 0}.meter{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.meter span{background:#0e1926;border:1px solid #27374a;padding:8px;border-radius:7px}.actions{display:flex;gap:8px;flex-wrap:wrap}button{background:#23364a;border:1px solid #42576c;border-radius:7px;padding:8px 12px;color:var(--text);cursor:pointer;white-space:nowrap}button:hover{background:#35506a}input{background:#101a27;border:1px solid #42576c;border-radius:6px;color:var(--text);padding:7px;width:80px}select{background:#101a27;border:1px solid #42576c;border-radius:6px;color:var(--text);padding:7px;max-width:100%}label{font-size:12px;color:var(--muted)}.settings{display:flex;gap:8px;align-items:end;margin-top:12px}.settings label{display:grid;gap:4px}.table{overflow:auto}.table table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--border)}th{color:var(--muted);font-size:12px}audio{width:245px;height:32px}.error{color:#ff9797}nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}.sub{display:none}.sub.active{display:block}.hit{padding:6px 0;display:flex;justify-content:space-between;gap:6px;align-items:center}.empty{color:var(--muted);padding:12px 0}@media(max-width:680px){main{padding:14px}#receivers{grid-template-columns:1fr}.range{font-size:19px}}
+
+#recordings .rec-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
+#recordings .rec-toolbar .actions{align-items:center;gap:6px}
+#recordings .rec-toolbar input{width:190px;max-width:100%}
+#recordings .rec-toolbar input[type=checkbox]{width:auto;accent-color:var(--accent);vertical-align:middle;margin-right:4px}
+#recordings .rec-pages{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#recInfo{margin:0;font-size:13px}
+#recordings button:disabled{opacity:.45;cursor:default}
+.rec-list{border:1px solid var(--border);border-radius:12px;background:var(--panel);overflow:hidden}
+.rec-row{display:grid;grid-template-columns:106px minmax(0,1.15fr) minmax(0,1fr) minmax(235px,260px);gap:14px;align-items:center;padding:13px 16px;border-bottom:1px solid var(--border)}
+.rec-row:last-child{border-bottom:0}
+.rec-row>div{min-width:0;overflow-wrap:anywhere}
+.rec-row.rec-head{padding-top:12px;padding-bottom:12px;background:#131e2c;color:var(--muted);font-size:12px;font-weight:600}
+.rec-date{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px;line-height:1.45}
+.rec-date strong{display:block;color:var(--text);font-size:16px;font-weight:650;margin-bottom:2px}
+.rec-channel{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.rec-name-line,.rec-tg-line,.rec-freq-line{display:flex;align-items:baseline;gap:6px;max-width:100%;flex-wrap:wrap}
+.rec-name{font-size:15px;font-weight:650;line-height:1.35}
+.rec-freq{font-variant-numeric:tabular-nums;color:#9ad8ee;border:0;background:none;padding:2px 0;text-align:left;font-size:13px;text-decoration:underline;text-underline-offset:3px;white-space:normal;overflow-wrap:anywhere}
+.rec-freq:hover{background:none;color:var(--text)}
+.rec-edit{padding:3px 6px;font-size:12px;line-height:1.05;background:#1c2b3c;border:1px solid #3b5063;border-radius:5px;white-space:nowrap;color:var(--muted)}
+.rec-edit:focus-visible,.rec-freq:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rec-meta{display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:1.3}
+.rec-taglist{display:flex;gap:4px;flex-wrap:wrap}
+.rec-tag{font-size:11px;background:#101c29;border:1px solid #304153;border-radius:5px;color:#c6d5e4;padding:3px 5px;overflow-wrap:anywhere;max-width:100%;line-height:1.25}
+.rec-tg-line{font-weight:550}
+.rec-player{display:flex;flex-direction:column;gap:5px;min-width:0}
+.rec-player audio{width:100%;max-width:100%;height:32px;display:block}
+.rec-player-info{display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.rec-protocol{font-size:11px;text-transform:uppercase;letter-spacing:.3px;font-weight:700;padding:4px 7px;border-radius:5px;background:#203b38;color:#9fe9c7}
+.rec-footer{display:flex;justify-content:flex-end;gap:8px;align-items:center;margin-top:10px}
+.rec-list .empty{padding:18px}
+@media(max-width:960px){
+ .rec-row{grid-template-columns:94px minmax(0,1fr) minmax(0,1fr) minmax(210px,230px);gap:10px;padding:12px}
+}
+@media(max-width:760px){
+ .rec-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px;padding:14px;align-items:start}
+ .rec-row.rec-head{display:none}
+ .rec-date{grid-column:1/-1;display:flex;align-items:baseline;gap:8px}
+ .rec-date strong{margin:0;font-size:14px}
+ .rec-channel{grid-column:1}.rec-meta{grid-column:2}
+ .rec-player{grid-column:1/-1;max-width:100%;gap:4px}
+ .rec-player audio{max-width:340px}
+ .rec-player-info{max-width:340px}
+}
+@media(max-width:390px){
+ .rec-row{grid-template-columns:minmax(0,1fr)}
+ .rec-channel,.rec-meta,.rec-player,.rec-date{grid-column:1}
+}
+.channel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+.channel-box{border:1px solid #35465b;border-radius:8px;background:#101a27;padding:10px;min-width:0;min-height:112px;display:flex;flex-direction:column;gap:5px}
+.channel-box.is-recording{border-color:#408968;background:#142b28}
+.channel-box.is-hold{border-color:#917745;background:#28251e}
+.channel-box.is-idle{color:var(--muted);border-style:dashed}
+.channel-box .channel-head{display:flex;justify-content:space-between;gap:4px;align-items:center;font-size:12px;flex-wrap:wrap}
+.channel-box .channel-frequency{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.channel-detail{font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+.channel-count{font-variant-numeric:tabular-nums;font-size:13px;color:#a5ebcd}
+.channel-summary{font-size:13px;margin:12px 0 0;color:var(--muted)}
+@media(max-width:350px){.channel-grid{grid-template-columns:1fr}}
+</style></head><body><main><header><div><h1>SmartScanner by Junior</h1><small>v0.9.4 beta</small></div><span class="badge" id="mode">Conectando...</span></header><div id="warn">Varredura RF e FM experimental. DSD-neo: verificando instalação; decodificação digital ainda não integrada.</div><nav><button data-tab="monitor">Receptores</button><button data-tab="hits">Detecções RF</button><button data-tab="recordings">Gravações</button><button data-tab="blocks">Bloqueios</button></nav><div id="msg" role="status"></div>
+<section id="monitor" class="sub active"><details class="card" style="margin-bottom:12px"><summary>Tempos de varredura e modo multicanal</summary><div class="actions" style="margin-top:12px"><button id="multitoggle" type="button">Modo multicanal</button><span id="multistatus" class="muted"></span></div><form id="timings" class="settings" style="margin-top:12px"><label>Estabilização (ms)<input type="number" name="settle_ms" min="20" max="250" required></label><label>Observação FM (ms)<input type="number" name="scan_observation_ms" min="120" max="800" required></label><label>Validação digital (s)<input type="number" name="automatic_probe_seconds" min="2" max="12" step=".5" required></label><label>Validação FM (s)<input type="number" name="automatic_fm_probe_seconds" min="1" max="6" step=".5" required></label><label>Bloqueio contínuo (s)<input type="number" name="continuous_limit_seconds" min="0" max="1200" step="1" required></label><button type="submit">Aplicar tempos</button></form><small>Observação estendida somente em janelas com candidatos FM; hold de voz conforme configuração. Bloqueio contínuo: 180 s por gravação; 0 desativa novos bloqueios automáticos.</small></details><details class="card" style="margin-bottom:12px"><summary>Volume das gravações digitais</summary><form id="audioGain" class="settings" style="margin-top:12px"><label>DMR (dB)<input name="dmr" type="number" min="0" max="18" step="0.5" required></label><label>P25 (dB)<input name="p25" type="number" min="0" max="18" step="0.5" required></label><label>P25 P2 (dB)<input name="p25p2" type="number" min="0" max="18" step="0.5" required></label><label>NXDN (dB)<input name="nxdn" type="number" min="0" max="18" step="0.5" required></label><label>TETRA (dB)<input name="tetra" type="number" min="0" max="18" step="0.5" required></label><button type="submit">Aplicar volume</button></form><small>Ganho máximo automático por gravação, com proteção de pico. 0 dB desativa a normalização do protocolo. FM e gravações anteriores não são alterados.</small></details><div id="receivers"></div></section>
+<section id="hits" class="sub"><h2>Detecções RF (não são chamadas confirmadas)</h2><div class="card table" id="hitlist"></div></section>
+<section id="recordings" class="sub"><h2>Gravações autorizadas</h2><small>Novas gravações: mínimo de 2 s · Retenção: 100 por frequência · 50 por página</small>
+<div class="rec-toolbar"><form id="search" class="actions"><input id="freq" inputmode="decimal" placeholder="Frequência em MHz" aria-label="Frequência em MHz"><button type="submit">Pesquisar</button><button type="button" id="clear">Todas</button></form>
+<div class="actions"><button type="button" id="refreshRecords">Atualizar gravações</button><label><input type="checkbox" id="liveRecords"> Tempo real</label><small id="recUpdated" role="status"></small></div><div class="rec-pages"><span class="muted" id="recInfo" role="status"></span><button id="prev" aria-label="Página anterior">‹ Anterior</button><button id="next" aria-label="Próxima página">Próxima ›</button></div></div>
+<div class="rec-list" id="rec"></div>
+<div class="rec-footer"><button id="prevBottom">‹ Anterior</button><button id="nextBottom">Próxima ›</button></div></section>
+<section id="blocks" class="sub"><h2>Lista de exclusão</h2><div class="card"><div class="actions"><input id="blockhz" type="number" placeholder="Hz" style="width:170px"><button id="blockadd">Bloquear ±3 kHz</button></div><div id="blacklist"></div></div></section>
+</main><script>
+const $=s=>document.querySelector(s),el=(tag,t,cls)=>{let e=document.createElement(tag);if(t!==undefined)e.textContent=t;if(cls)e.className=cls;return e};
+let current='monitor',last=null,activeAudio=false,role=null,filter='',page=1,refreshing=false,revision=0,recordSignature=null,liveRecords=false,recordSnapshot=null,pendingRefresh=false;
+let audioGainDirty=false;
+function stopPlayback(){document.querySelectorAll('#rec audio').forEach(a=>a.pause());activeAudio=false}
+function updateAudioState(){activeAudio=Array.from(document.querySelectorAll('#rec audio')).some(a=>!a.paused&&!a.ended)}
+const hz=v=>v==null?'—':(v/1e6).toFixed(6)+' MHz';
+function button(t,fn){let b=el('button',t);b.onclick=fn;return b}
+async function api(url,body){let r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});let v=await r.json();if(!r.ok)throw Error(v.error||r.status);return v}
+async function action(obj){try{await api('/api/action',obj);$('#msg').textContent='Configuração aplicada.';await refresh(true)}catch(e){$('#msg').textContent=e.message}}
+function showTab(tab){current=tab;stopPlayback();revision++;if(tab==='recordings'){recordSnapshot=null;page=1;}$('#warn').hidden=tab==='recordings'||role!=='admin';document.querySelectorAll('.sub').forEach(e=>e.classList.toggle('active',e.id===current));refresh(true)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+function searchFreq(value){filter=value;$('#freq').value=value;page=1;recordSnapshot=null;stopPlayback();revision++;refresh(true)}
+$('#search').onsubmit=e=>{e.preventDefault();searchFreq($('#freq').value.trim())};
+$('#clear').onclick=()=>searchFreq('');
+$('#prev').onclick=()=>{if(page>1){page--;stopPlayback();revision++;refresh(true)}};
+$('#next').onclick=()=>{if(!$('#next').disabled){page++;stopPlayback();revision++;refresh(true)}};
+$('#prevBottom').onclick=()=>$('#prev').click();$('#nextBottom').onclick=()=>$('#next').click();
+$('#refreshRecords').onclick=()=>{stopPlayback();recordSnapshot=null;page=1;revision++;refresh(true)};
+$('#liveRecords').onchange=e=>{liveRecords=e.target.checked;revision++;if(liveRecords&&!activeAudio)refresh(true)};
+function editName(obj,old){let name=prompt('Nome (deixe vazio para remover):',old||'');if(name!==null)action({...obj,name})}
+function editButton(label,obj,old){
+ let b=button(old?'✎':'＋',()=>editName(obj,old));
+ b.className='rec-edit';b.title=label;b.setAttribute('aria-label',label);return b
+}
+function freqCell(r){
+ let c=el('div',undefined,'rec-channel'),value=(r.hz/1e6).toFixed(6),obj={action:'frequency_name',hz:r.channel_hz??r.hz};
+ if(r.frequency_name){let line=el('div',undefined,'rec-name-line');line.append(el('span',r.frequency_name,'rec-name'));
+ if(role==='admin')line.append(editButton('Editar nome da frequência',obj,r.frequency_name));c.append(line)}
+ let line=el('div',undefined,'rec-freq-line'),f=button(value+' MHz',()=>searchFreq(value));f.className='rec-freq';line.append(f);
+ if(role==='admin'&&!r.frequency_name)line.append(editButton('Cadastrar nome da frequência',obj,''));c.append(line);return c
+}
+function metadataCell(r,m){
+ let c=el('div',undefined,'rec-meta'), groups=Array.isArray(m.talkgroups)?m.talkgroups:[];
+ for(let g of groups){let row=el('div',undefined,'rec-tg-line'),name=r.tg_names?.[String(g)],kind=r.protocol==='tetra'?'GSSI':'TG';
+ row.append(el('span',kind+' '+g+(name?' · '+name:'')));
+ if(role==='admin')row.append(editButton(name?'Editar nome do '+kind:'Cadastrar nome do '+kind,{action:'tg_name',hz:r.channel_hz??r.hz,protocol:r.protocol,tg:g},name));c.append(row)}
+ let tags=[...(m.source_ids||[]).map(v=>'ID '+v),...(m.color_codes||[]).map(v=>'CC '+v),...(m.nacs||[]).map(v=>'NAC 0x'+v.toString(16).toUpperCase().padStart(3,'0')),...(m.rans||[]).map(v=>'RAN '+v),...(m.slots||[]).map(v=>'Slot '+v),...(m.observed_tones||[]),m.fm_backend||'',typeof m.audio_gain_db==='number'&&m.audio_gain_db>0?'Áudio +'+m.audio_gain_db.toFixed(1)+' dB':''].filter(Boolean);
+ if(tags.length){let row=el('div',undefined,'rec-taglist');for(let t of tags)row.append(el('span',String(t),'rec-tag'));c.append(row)}
+ if(!c.childNodes.length)c.append(el('span','—','muted'));return c
+}
+function dateCell(value){
+ let c=el('div',undefined,'rec-date'),match=String(value).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2}:\d{2})/);
+ if(match){c.append(el('strong',match[4]),el('span',match[3]+'/'+match[2]+'/'+match[1]));c.title=value}
+ else c.append(el('span',String(value||'—')));return c
+}
+function playerCell(r,cache){
+ let c=el('div',undefined,'rec-player'),info=el('div',undefined,'rec-player-info');
+ info.append(el('span',String(r.protocol).toUpperCase(),'rec-protocol'),el('span',Number(r.duration).toFixed(1)+' s'));
+ let a=cache.get(String(r.id));
+ if(!a){a=el('audio');a.controls=true;a.preload='none';a.src='/audio/'+r.id;a.dataset.recordId=String(r.id);
+ a.setAttribute('aria-label','Áudio '+hz(r.hz)+' '+r.time);
+ a.onplay=()=>{document.querySelectorAll('#rec audio').forEach(other=>{if(other!==a&&!other.paused)other.pause()});updateAudioState()};
+ a.onpause=a.onended=a.onerror=updateAudioState}
+ c.append(info,a);return c
+}
+function renderRecordings(rows){
+ let sig=JSON.stringify([role,rows]);if(sig===recordSignature)return;recordSignature=sig;
+ let target=$('#rec'),cache=new Map(Array.from(target.querySelectorAll('audio')).map(a=>[a.dataset.recordId,a]));
+ if(!rows.length){target.replaceChildren(el('p','Nenhuma gravação encontrada','empty'));return}
+ let fragment=document.createDocumentFragment(),head=el('div',undefined,'rec-row rec-head');
+ for(let t of ['Horário / data','Frequência / nome','TG / metadados','Áudio'])head.append(el('div',t));fragment.append(head);
+ for(let r of rows){let row=el('article',undefined,'rec-row'),m={};try{m=JSON.parse(r.metadata||'{}')||{}}catch{}
+ row.append(dateCell(r.time),freqCell(r),metadataCell(r,m),playerCell(r,cache));fragment.append(row)}
+ target.replaceChildren(fragment)
+}
+function drawSpectrum(s){let c=el('canvas',undefined,'spectrum');c.width=768;c.height=160;let ctx=c.getContext('2d');let v=s.spectrum;if(!v?.length)return c;let low=-110,high=-20;let y=db=>(high-db)/(high-low)*140;ctx.fillStyle='#0b1420';ctx.fillRect(0,0,768,160);ctx.font='11px system-ui';for(let db=-100;db<=-20;db+=20){ctx.strokeStyle='#283848';ctx.beginPath();ctx.moveTo(0,y(db));ctx.lineTo(768,y(db));ctx.stroke();ctx.fillStyle='#a3b5c8';ctx.fillText(db+' dB',5,y(db)-2)}ctx.strokeStyle='#e6bb73';ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(0,y(s.floor));ctx.lineTo(768,y(s.floor));ctx.stroke();ctx.setLineDash([]);ctx.strokeStyle='#65ddb1';ctx.lineWidth=1.6;ctx.beginPath();v.forEach((p,i)=>{let xx=i/(v.length-1)*768,yy=Math.max(0,Math.min(140,y(p)));i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy)});ctx.stroke();ctx.fillStyle='#a3b5c8';ctx.fillText(hz(s.center-s.spectrum_rate/2),5,155);ctx.textAlign='right';ctx.fillText(hz(s.center+s.spectrum_rate/2),763,155);return c}
+function channelName(v){return v==null?'':(last?.frequency_names?.[String(Math.floor((v+625)/1250)*1250)]||'')}
+function renderChannels(r,s){
+ let wrap=el('div'),grid=el('div',undefined,'channel-grid'),multi=last.config.multichannel_enabled;
+ let cap=multi?(r.max_channels??last.config.max_channels_per_rtl??4):1;
+ let entries=multi?(s.channels||[]):(s.frequency!=null?[{...s,position:1}]:[]);
+ wrap.append(el('div',(multi?'Multicanal':'Modo clássico')+' · '+entries.length+'/'+cap+' canais ocupados','channel-summary'));
+ for(let pos=1;pos<=4;pos++){
+   let ch=entries.find(x=>x.position===pos),box=el('div',undefined,'channel-box'),head=el('div',undefined,'channel-head');
+   let live=ch?.recordings_live||[],speaking=live.some(x=>x.speaking),holding=ch?.status?.toLowerCase().includes('hold');
+   let state=!ch?(pos>cap?'Desativado':'Livre'):speaking?'Gravando':holding?'Hold':ch.status?.toLowerCase().startsWith('gravando')?'Gravando':ch.status?.startsWith('erro')?'Erro':'Validando';
+   box.classList.add(!ch?'is-idle':speaking?'is-recording':holding?'is-hold':'is-checking');
+   head.append(el('strong','Canal '+pos),el('span',state));box.append(head);
+   if(!ch){box.append(el('div',pos>cap?(multi?'Limite configurado':'Modo clássico'):'Aguardando sinal','channel-detail'));grid.append(box);continue}
+   box.append(el('div',hz(ch.frequency),'channel-frequency'));
+   let name=channelName(ch.frequency);if(name)box.append(el('div',name,'channel-detail'));
+   box.append(el('div','Protocolo: '+(ch.protocol?ch.protocol.toUpperCase():'identificando'),'channel-detail'));
+   if(multi&&ch.afc_hz!=null)box.append(el('div','AFC: '+(['desativado','nativo DSD-neo'].includes(ch.afc_status)?ch.afc_status:(ch.afc_hz>0?'+':'')+ch.afc_hz+' Hz · '+ch.afc_status),'channel-detail'));
+   for(let rec of live){box.append(el('div',(rec.slot!=null?'Slot '+rec.slot+' · ':'')+Number(rec.seconds).toFixed(1)+' s gravados'+(rec.speaking?'':' · pausa'),'channel-count'))}
+   if(!live.length)box.append(el('div','Sem gravação aberta','channel-detail'));
+   if(holding&&ch.hold_remaining!=null)box.append(el('div','Hold: '+ch.hold_remaining+' s restantes','channel-detail'));
+   if(ch.error)box.append(el('div',ch.error,'error channel-detail'));
+   grid.append(box)
+ }
+ wrap.append(grid);return wrap
+}
+function card(r,s){let c=el('article',undefined,'card'),top=el('div',undefined,'top');top.append(el('strong','RTL '+r.id+' · '+r.model),el('span',s.status,'badge'));c.append(top,el('div',hz(r.start_hz)+' – '+hz(r.stop_hz),'range'),el('small',r.serial+' · modos previstos: '+r.protocols.join(', ')));
+let m=el('div',undefined,'meter');[ 'Medido: '+hz(s.center),'Sintonia: '+hz(s.tuning_center),'Piso: '+(s.floor??'—')+' dBFS/bin','Clipping: '+((s.clip??0)*100).toFixed(2)+'%','Ganho RF: '+(s.gain_mode==='native'?'auto (tuner)':s.gain_current_db==null?'—':Number(s.gain_current_db).toFixed(1)+' dB')].forEach(t=>m.append(el('span',t)));c.append(m,renderChannels(r,s),drawSpectrum(s),el('small','Janela '+(s.window??'—')+'/'+(s.window_count??'—')+' · Último ciclo: '+(s.sweep_seconds??'—')+' s'+(s.sweep_complete===false?' (parcial)':'')+' · '+(s.measured_at??'')));
+if(s.usb_reset_attempts)c.append(el('small','Watchdog USB: '+(s.usb_resets||0)+' recuperação(ões) · '+s.usb_reset_attempts+' tentativa(s)'+(s.last_usb_reset?' · '+s.last_usb_reset.slice(0,19).replace('T',' '):'')));
+if(s.error&&s.status==='erro')c.append(el('p',s.error,'error'));
+let a=el('div',undefined,'actions');a.append(button(last.paused.includes(r.id)?'Retomar':'Pausar',()=>action({action:last.paused.includes(r.id)?'resume':'pause',id:r.id})),button('Pular janela atual',()=>action({action:'skip',id:r.id})));c.append(a);
+let st=el('div',undefined,'settings'),p=el('input'),g=el('input'),n=el('input');p.type=g.type=n.type='number';n.value=r.snr_db??last.config.snr_db;n.min=3;n.max=30;n.step=.5;p.value=r.ppm;g.value=r.gain_db;p.min=-200;p.max=200;g.min=0;g.max=50;g.step=.1;
+let cap=el('input');cap.type='number';cap.min=1;cap.max=4;cap.value=r.max_channels??last.config.max_channels_per_rtl??4;let lc=el('label','Canais (1–4)');lc.append(cap);
+let lp=el('label','PPM'),lg=el('label','Ganho inicial / manual (dB)');lp.append(p);lg.append(g);let ln=el('label','SNR (dB)');ln.append(n);
+let mode=el('select'),lm=el('label','Modo de ganho RF');for(let [v,t] of [['manual','Manual'],['native','AGC nativo (tuner)'],['smart','AGC inteligente']]){let o=el('option',t);o.value=v;if(v!=='manual'&&!last.config.multichannel_enabled)o.disabled=true;mode.append(o)}mode.value=r.gain_mode??'manual';lm.append(mode);
+let min=el('input'),max=el('input');for(let x of [min,max]){x.type='number';x.min=0;x.max=50;x.step=.1}min.value=r.gain_min_db??15;max.value=r.gain_max_db??45;
+let lmin=el('label','Mínimo AGC (dB)'),lmax=el('label','Máximo AGC (dB)');lmin.append(min);lmax.append(max);
+let sync=()=>{min.disabled=max.disabled=mode.value!=='smart';g.disabled=mode.value==='native'};mode.onchange=sync;sync();
+st.append(lp,lm,lg,lmin,lmax,ln,lc,button('Aplicar',()=>action({action:'settings',id:r.id,ppm:p.value,gain_db:g.value,snr_db:n.value,max_channels:cap.value,gain_mode:mode.value,gain_min_db:min.value,gain_max_db:max.value})));c.append(st);
+if(s.gain_mode==='smart'&&s.gain_next_db!=null&&s.gain_current_db!==s.gain_next_db)c.append(el('small','Próximo ganho nesta janela: '+Number(s.gain_next_db).toFixed(1)+' dB'));
+if(!last.config.multichannel_enabled)c.append(el('small','AGC RF disponível no modo multicanal.'));
+c.append(el('h3','Candidatos na janela'));for(let h of s.hits||[]){let row=el('div',undefined,'hit');row.append(el('span',hz(h.hz)+(channelName(h.hz)?' · '+channelName(h.hz):'')+' · '+h.snr+' dB · '+h.width+' Hz'),button('Bloquear',()=>action({action:'block',hz:h.hz})));c.append(row)}if(!s.hits?.length)c.append(el('div','Nenhum candidato','empty'));return c}
+function table(target,rows,heads,render){target.replaceChildren();if(!rows.length){target.append(el('p','Nenhum registro','empty'));return}
+let t=el('table'),tr=el('tr');heads.forEach(h=>tr.append(el('th',h)));let th=el('thead');th.append(tr);t.append(th);let body=el('tbody');rows.forEach(r=>{let line=el('tr');render(r).forEach(v=>{let c=el('td');v instanceof Node?c.append(v):c.textContent=v;line.append(c)});body.append(line)});t.append(body);target.append(t)}
+$('#multitoggle').onclick=()=>{if(last)action({action:'multichannel',enabled:!last.config.multichannel_enabled})};
+async function refresh(force=false){if(refreshing){if(force)pendingRefresh=true;return}refreshing=true;let rev=revision;try{
+if(!role){role=(await api('/api/me')).role;if(role!=='admin'){document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.tab!=='recordings')b.hidden=true});$('#warn').hidden=true;$('#mode').textContent='OUVINTE';current='recordings';force=true;document.querySelectorAll('.sub').forEach(e=>e.classList.toggle('active',e.id===current))}}
+if(role==='admin'&&current==='monitor'){last=await api('/api/status');$('#multitoggle').textContent=last.config.multichannel_enabled?'Voltar ao modo clássico':'Ativar multicanal (beta)';$('#multistatus').textContent=(last.config.multichannel_enabled?'Multicanal ativo':'Modo clássico')+' · CPU '+(last.cpu_load??0)+'%';$('#warn').textContent='DSD-neo: '+(last.decoder?.available?'instalado e executável':'não verificado')+' · Motor digital: '+(last.decoder?.integrated?(last.config.automatic_digital_enabled?'automático em intervalos cadastrados':last.config.digital_enabled?'habilitado (lista de testes)':'desabilitado'):'ponte ausente')+' · Metadados digitais: '+(last.decoder?.metadata?'motor disponível':'motor antigo')+' · FM: '+(last.config.automatic_fm_enabled?'automático (intervalos cadastrados)':last.config.recording_enabled?'canais cadastrados':'desabilitado')+' · Bloqueio contínuo: '+(last.config.continuous_limit_seconds?last.config.continuous_limit_seconds+' s':'desligado')+' · Disco livre: '+(last.disk_free_bytes/1073741824).toFixed(1)+' GiB';if(!audioGainDirty&&!$('#audioGain').contains(document.activeElement)){for(let e of $('#audioGain').querySelectorAll('input'))e.value=last.config.digital_audio_gain_db?.[e.name]??0}if(!$('#timings').contains(document.activeElement)){for(let e of $('#timings').querySelectorAll('input'))e.value=last.config[e.name]}$('#mode').textContent=last.simulation?'SIMULAÇÃO SEM RF':'RECEPÇÃO RF';if(current==='monitor'&&!$('#receivers').contains(document.activeElement)){$('#receivers').replaceChildren(...last.config.receivers.map(r=>card(r,last.receivers.find(s=>s.id===r.id))))}}
+if(role==='admin'&&current==='hits'){let rows=await api('/api/hits');table($('#hitlist'),rows,['Data','RTL','Frequência','SNR','Largura','Ação'],r=>[r.time,r.receiver,hz(r.hz),r.snr+' dB',r.width+' Hz',button('Bloquear',()=>action({action:'block',hz:r.hz}))])}
+if(current==='recordings'&&!activeAudio&&(force||liveRecords)){let result=await api('/api/recordings?frequency='+encodeURIComponent(filter)+'&page='+page+(!liveRecords&&recordSnapshot!==null?'&snapshot='+recordSnapshot:''));if(rev!==revision||current!=='recordings'||activeAudio)return;recordSnapshot=result.snapshot;$('#recUpdated').textContent='Atualizado: '+new Date().toLocaleTimeString();page=result.page;let pages=Math.max(1,Math.ceil(result.total/result.page_size));$('#recInfo').textContent=result.total+' gravações · Página '+page+' de '+pages;$('#prev').disabled=$('#prevBottom').disabled=page<=1;$('#next').disabled=$('#nextBottom').disabled=page>=pages;renderRecordings(result.rows)}
+
+if(role==='admin'&&current==='blocks'){last=await api('/api/status');$('#blacklist').replaceChildren(...last.config.blacklist.map((b,i)=>{let row=el('div',undefined,'hit');row.append(el('span',hz(b.start_hz)+' – '+hz(b.stop_hz)+(b.reason==='continuous'?' · Automático: '+String(b.protocol||'').toUpperCase()+' · '+b.duration_seconds+' s · '+(b.created_at||'').slice(0,19).replace('T',' '):' · Manual')),button('Remover',()=>action({action:'unblock',index:i})));return row}));(last.config.slot_blacklist||[]).forEach((b,i)=>{let row=el('div',undefined,'hit');row.append(el('span',hz(b.hz)+' · '+b.protocol.toUpperCase()+' · Slot '+b.slot+' · bloqueio contínuo'),button('Remover',()=>action({action:'unblock_slot',index:i})));$('#blacklist').append(row)})}
+}catch(e){$('#msg').textContent='Falha na comunicação: '+e.message}finally{refreshing=false;if(rev!==revision||pendingRefresh){pendingRefresh=false;refresh(true)}}}
+$('#audioGain').oninput=()=>{audioGainDirty=true};
+$('#audioGain').onsubmit=async e=>{e.preventDefault();let gains=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,Number(v)]));try{await api('/api/action',{action:'audio_gain',gains});audioGainDirty=false;$('#msg').textContent='Volume aplicado às próximas gravações.';await refresh(true)}catch(err){$('#msg').textContent=err.message}};
+$('#timings').onsubmit=e=>{e.preventDefault();action({action:'timing',...Object.fromEntries(new FormData(e.target))})};
+$('#blockadd').onclick=()=>action({action:'block',hz:$('#blockhz').value});refresh(true);setInterval(()=>refresh(false),2000)
+</script></body></html>

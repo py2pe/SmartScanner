@@ -1,0 +1,63 @@
+--- a/src/core/vocoder/dsd_mbe.c
++++ b/src/core/vocoder/dsd_mbe.c
+@@ -20,6 +20,7 @@
+  */
+ 
+ #include <dsd-neo/core/audio.h>
++#include <dsd-neo/core/smartscanner_frame.h>
+ #include <dsd-neo/core/audio_activity.h>
+ #include <dsd-neo/core/bit_packing.h>
+ #include <dsd-neo/core/call_state.h>
+@@ -2540,12 +2541,20 @@
+ static void
+ mbe_note_checked_media(const dsd_opts* opts, dsd_state* state, int slot, const mbe_frame_ctx_t* frame_ctx,
+                        const mbe_frame_judgement* j) {
+-    if (frame_ctx->media != DSD_VOICE_MEDIA_SPEECH || !dsd_scan_uses_checked_media(opts, state) || !j->admitted
++    const int native_scan = dsd_scan_uses_checked_media(opts, state);
++    const int smartscan = ss_frame_fd() >= 0;
++    if (frame_ctx->media != DSD_VOICE_MEDIA_SPEECH || (!native_scan && !smartscan) || !j->admitted
+         || !mbe_frame_decodable(state, slot, frame_ctx, j)) {
+         return;
+     }
+     const int protocol = state->frame_dispatch_active ? state->frame_dispatch_synctype : state->synctype;
+-    (void)dsd_call_state_note_checked_media(state, mbe_checked_media_slot(protocol, state->currentslot), protocol, 0.0);
++    const uint8_t media_slot = mbe_checked_media_slot(protocol, state->currentslot);
++    if (native_scan) {
++        (void)dsd_call_state_note_checked_media(state, media_slot, protocol, 0.0);
++    }
++    if (smartscan && frame_ctx->synth && mbe_record_policy_allows(opts, state, media_slot)) {
++        ss_emit_frame(state, media_slot, protocol, frame_ctx->synth, NULL, DSD_VOICE_FRAME_SAMPLES);
++    }
+ }
+ 
+ static void
+--- a/src/protocol/tetra/tetra_voice.c
++++ b/src/protocol/tetra/tetra_voice.c
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include <dsd-neo/core/audio.h>
++#include <dsd-neo/core/smartscanner_frame.h>
+ #include <dsd-neo/core/call_state.h>
+ #include <dsd-neo/core/opts_fwd.h>
+ #include <dsd-neo/core/receive.h>
+@@ -266,11 +267,16 @@
+     v->frames++;
+     if (bad) {
+         v->concealed++;
+-    } else if (route->admitted && route->decodable && dsd_scan_uses_checked_media(opts, state)) {
++    } else if (route->admitted && route->decodable) {
+         /* A good frame the codec decoded is the scan's voice credit (issue #890); a concealed one plays but is none.
+            It names its burst's mode: a TETRA DMO scan row takes only direct mode speech. */
+-        const tetra_state_t* const ts = tetra_st_peek(state);
+-        (void)dsd_call_state_note_checked_media_tetra(state, 0U, ts != NULL && ts->dmo, 0.0);
++        if (dsd_scan_uses_checked_media(opts, state)) {
++            const tetra_state_t* const ts = tetra_st_peek(state);
++            (void)dsd_call_state_note_checked_media_tetra(state, 0U, ts != NULL && ts->dmo, 0.0);
++        }
++        if (route->record && ss_frame_fd() >= 0) {
++            ss_emit_frame(state, 0, DSD_SYNC_TETRA_NDB_POS, NULL, pcm, TETRA_VOICE_FRAME_SAMPLES);
++        }
+     }
+     voice_play(opts, state, v, pcm, bad, route);
+ }

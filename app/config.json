@@ -1,0 +1,109 @@
+{
+  "bind": "127.0.0.1",
+  "port": 5000,
+  "sample_rate": 2400000,
+  "step_hz": 2000000,
+  "fft_size": 4096,
+  "settle_ms": 100,
+  "snr_db": 9,
+  "min_width_hz": 1800,
+  "max_width_hz": 35000,
+  "hold_seconds": 15,
+  "probe_seconds": 1.5,
+  "recording_enabled": false,
+  "authorized_fm_hz": [],
+  "blacklist": [],
+  "receivers": [
+    {
+      "id": 1,
+      "serial": "10000001",
+      "model": "RTL V3",
+      "start_hz": 148000000,
+      "stop_hz": 174000000,
+      "ppm": 0,
+      "gain_db": 28,
+      "protocols": [
+        "fm",
+        "dmr",
+        "nxdn",
+        "p25",
+        "p25p2"
+      ],
+      "gain_mode": "manual",
+      "gain_min_db": 15,
+      "gain_max_db": 45
+    },
+    {
+      "id": 2,
+      "serial": "10000002",
+      "model": "RTL V4",
+      "start_hz": 370000000,
+      "stop_hz": 380000000,
+      "ppm": 0,
+      "gain_db": 28,
+      "protocols": [
+        "dmr",
+        "tetra"
+      ],
+      "gain_mode": "manual",
+      "gain_min_db": 15,
+      "gain_max_db": 45
+    },
+    {
+      "id": 3,
+      "serial": "10000003",
+      "model": "RTL V4",
+      "start_hz": 390000000,
+      "stop_hz": 400000000,
+      "ppm": 0,
+      "gain_db": 28,
+      "protocols": [
+        "dmr",
+        "tetra"
+      ],
+      "gain_mode": "manual",
+      "gain_min_db": 15,
+      "gain_max_db": 45
+    },
+    {
+      "id": 4,
+      "serial": "10000004",
+      "model": "RTL V4",
+      "start_hz": 440000000,
+      "stop_hz": 470000000,
+      "ppm": 0,
+      "gain_db": 28,
+      "protocols": [
+        "fm",
+        "tetra",
+        "dmr"
+      ],
+      "gain_mode": "manual",
+      "gain_min_db": 15,
+      "gain_max_db": 45
+    }
+  ],
+  "digital_enabled": false,
+  "digital_authorized": [],
+  "automatic_digital_enabled": false,
+  "automatic_digital_scopes": [],
+  "automatic_probe_seconds": 4,
+  "automatic_retry_seconds": 25,
+  "fm_backend": "rtl_fm",
+  "automatic_fm_enabled": false,
+  "automatic_fm_scopes": [],
+  "scan_observation_ms": 400,
+  "automatic_fm_probe_seconds": 3,
+  "automatic_fm_retry_seconds": 8,
+  "continuous_limit_seconds": 180,
+  "usb_watchdog_enabled": true,
+  "digital_audio_gain_db": {
+    "dmr": 12,
+    "p25": 6,
+    "p25p2": 6,
+    "nxdn": 12,
+    "tetra": 6
+  },
+  "afc_enabled": true,
+  "afc_max_hz": 2500
+}

@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+data/
+recordings/
+*.wav
+*.iq
+*.sqlite3*
+*.env
+!source-pins.env
+cache/
+sources/
+decoder/
+decoder-src/
+*.tar.gz
+*.zip

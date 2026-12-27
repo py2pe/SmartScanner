@@ -1,0 +1,22 @@
+[Unit]
+Description=SmartScanner by Junior
+After=network.target
+
+[Service]
+Type=simple
+User=smartscanner
+Group=smartscanner
+WorkingDirectory=/opt/sdr-smartscanner/app
+ExecStart=/opt/sdr-smartscanner/venv/bin/python /opt/sdr-smartscanner/app/scanner.py --data /opt/sdr-smartscanner/data
+EnvironmentFile=/opt/sdr-smartscanner/data/server.env
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/sdr-smartscanner/data
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
