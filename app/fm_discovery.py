@@ -1,4 +1,5 @@
 """Conservative NFM candidate detection. RF evidence is not a voice/authorization decision."""
+from receiver_ranges import receiver_ranges, contains, contains_interval, recording_policy, recording_protocols_for_interval
 import numpy as np
 from scipy import signal
 
@@ -17,15 +18,17 @@ def validate_fm_auto(cfg):
     for s in scopes:
         r=receivers.get(s.get('receiver'))
         lo,hi=s.get('start_hz'),s.get('stop_hz')
-        if not r or 'fm' not in r['protocols'] or type(lo) is not int or type(hi) is not int or not r['start_hz']<=lo<hi<=r['stop_hz']:
-            raise ValueError('Escopo FM fora das faixas autorizadas')
+        if not r or type(lo) is not int or type(hi) is not int or not contains_interval(r,lo,hi) or 'fm' not in recording_protocols_for_interval(r,lo,hi):
+            raise ValueError(f'Escopo FM RTL{s.get("receiver")}: {lo}–{hi} Hz fora da faixa ou FM desabilitado')
     if cfg.get('automatic_fm_enabled') and not scopes:raise ValueError('Cadastre intervalos FM autorizados')
     for key,lo,hi in [('settle_ms',20,250),('scan_observation_ms',120,800),
                       ('automatic_fm_probe_seconds',1,6),('automatic_fm_retry_seconds',3,120)]:
         if not lo<=float(cfg.get(key,DEFAULTS.get(key,80)))<=hi:raise ValueError('Tempo inválido: '+key)
 
 def allowed(cfg,r,hz):
-    return bool(cfg.get('automatic_fm_enabled') and 'fm' in r['protocols'] and any(
+    if 'fm' not in recording_protocols_for_interval(r,hz):return False
+    if recording_policy(r,hz)=='record':return True
+    return bool(cfg.get('automatic_fm_enabled') and any(
         s['receiver']==r['id'] and s['start_hz']<=hz<=s['stop_hz'] for s in cfg.get('automatic_fm_scopes',[])))
 
 def _clock_coeff(d):

@@ -13,18 +13,28 @@ from fm_discovery import FMDiscovery, evidence, allowed as auto_fm_allowed, defa
 import archive
 from audio_gain import validate_audio_gain, DEFAULT_GAINS
 import accounts
+import copy
+from receiver_ranges import receiver_ranges, contains, active_receiver, window_plan, validate_receivers, recording_policy, recording_protocols_for_interval, has_recording_mode
+from receiver_setup import inventory
+from admin_config import receiver_candidate, authorization_candidate, authorization_revision, range_edit_revision, AuthorizationConflict
 from multichannel import run_window
 from afc import validate_afc
 from rf_gain import SmartGain,validate_gain_config,validate_receiver_gain
 
 ROOT=pathlib.Path(__file__).resolve().parent
 LOG=logging.getLogger("scanner")
+class ClosingConnection(sqlite3.Connection):
+    """Commit or roll back on context exit, then always close the handle."""
+    def __exit__(self, *exc):
+        try:return super().__exit__(*exc)
+        finally:self.close()
+
 class App:
     def __init__(self,cfg,base,simulate=False):
         defaults(cfg);validate_afc(cfg);validate_audio_gain(cfg);cfg.setdefault('multichannel_enabled',False);validate_gain_config(cfg);cfg.setdefault('max_channels_per_rtl',4);cfg.setdefault('slot_blacklist',[]);cfg.setdefault('continuous_limit_seconds',180);cfg.setdefault('usb_watchdog_enabled',True);self.cfg=cfg;self.base=base;self.simulate=simulate
         self.lock=threading.RLock();self.stop=threading.Event()
         self.state={r['id']:{'id':r['id'],'status':'iniciando','hits':[],'center':None} for r in cfg['receivers']}
-        self.pause=set();self.skip=set();self.recheck=set()
+        self.pause=set();self.skip=set();self.recheck=set();self.restart_requested=False
         self.db=base/'scanner.sqlite3';base.mkdir(parents=True,exist_ok=True)
         self.recorddir=base/'recordings';self.recorddir.mkdir(exist_ok=True)
         with self.connect() as d:
@@ -48,7 +58,7 @@ class App:
         self.digital_attempts={}
         self.fm_attempts={}
     def connect(self):
-        d=sqlite3.connect(self.db,timeout=10);d.row_factory=sqlite3.Row
+        d=sqlite3.connect(self.db,timeout=10,factory=ClosingConnection);d.row_factory=sqlite3.Row
         return d
     def publish_recording(self,time,receiver,hz,protocol,path,duration,metadata):
         ch=archive.channel(hz)
@@ -111,9 +121,23 @@ class App:
             try:self.saveconfig()
             except Exception:
                 self.cfg['slot_blacklist'].remove(item);LOG.exception('Falha ao salvar bloqueio de slot')
-    def saveconfig(self):
+    def saveconfig(self,candidate=None):
         tmp=self.base/'config.json.tmp'
-        tmp.write_text(json.dumps(self.cfg,indent=2)+'\n');tmp.replace(self.base/'config.json')
+        tmp.write_text(json.dumps(self.cfg if candidate is None else candidate,indent=2)+'\n');os.chmod(tmp,0o640);tmp.replace(self.base/'config.json')
+    def apply_candidate(self,candidate,restart=False,recheck=None):
+        # Caller holds lock. Publish only after the atomic disk write succeeds.
+        try:self.saveconfig(candidate)
+        except OSError:raise ValueError('Não foi possível salvar a configuração.')
+        self.recheck.update(self.state if recheck is None else recheck)
+        if restart:
+            self.restart_requested=True
+            self.stop.set()
+        self.cfg=candidate
+    def next_receiver_id(self):
+        # Never reuse IDs in existing recordings or RF history.
+        with self.connect() as d:
+            greatest=max(d.execute('SELECT COALESCE(MAX(receiver),0) FROM '+table).fetchone()[0] or 0 for table in ('recordings','hits'))
+        return greatest+1
     def hitlog(self,i,h,floor):
         key=(i,round(h.hz/5000))
         now=time.monotonic()
@@ -124,7 +148,7 @@ class App:
             d.execute('INSERT INTO hits(time,receiver,hz,width,snr,floor) VALUES(?,?,?,?,?,?)',(dt.datetime.now().astimezone().isoformat(),i,h.hz,h.width,h.snr,floor))
             d.execute('DELETE FROM hits WHERE id <= (SELECT id FROM hits ORDER BY id DESC LIMIT 1 OFFSET 10000)')
     def fm_allowed(self,r,hz):
-        return bool(self.cfg['recording_enabled'] and 'fm' in r['protocols'] and any(abs(x-hz)<=2500 for x in self.cfg['authorized_fm_hz']))
+        return bool(self.cfg['recording_enabled'] and 'fm' in recording_protocols_for_interval(r,hz) and any(abs(x-hz)<=2500 for x in self.cfg['authorized_fm_hz']))
     def worker(self,r0):
         scheduler=Scheduler();fm_discovery=FMDiscovery();watchdog=Watchdog()
         i=r0['id'];rng=np.random.default_rng(i);rate=self.cfg['sample_rate'];step=self.cfg['step_hz'];nfft=self.cfg['fft_size'];radio=None
@@ -138,12 +162,16 @@ class App:
                     radio=RTL(r['serial'],rate,r['ppm'],r['gain_db'],mode)
                     info=radio.gain_info();current_gain=info['current']
                     if mode=='smart':smart=SmartGain(r,info['steps'])
-                self.update(i,gain_mode=mode,gain_current_db=current_gain,gain_next_db=None)
-                centers=windows(r['start_hz'],r['stop_hz'],step)
+                self.update(i,gain_mode=mode,gain_current_db=current_gain,gain_next_db=None,gain_steps_db=info['steps'] if radio else [],tuner=info.get('tuner') if radio else None)
+                receiver=r
+                centers=window_plan(receiver,step)
+                band_count=len(receiver_ranges(receiver))
                 sweep=0
                 while not self.stop.is_set():
                     sweep_start=time.monotonic();completed=0
-                    for window_index,nominal in enumerate(centers,1):
+                    for window_index,window in enumerate(centers,1):
+                        r=active_receiver(receiver,window.lo,window.hi)
+                        nominal=window.center
                         center=nominal+(10000 if sweep%2 else -10000)
                         if self.stop.is_set():break
                         with self.lock:
@@ -158,7 +186,7 @@ class App:
                         if self.stop.is_set():break
                         with self.lock:
                             if i in self.recheck:break
-                        self.update(i,status='varrendo (simulado)' if self.simulate else 'varrendo',tuning_center=center,frequency=None,error=None,protocol=None,hold_remaining=None,fm_backend=None,fm_tone=None,recordings_live=[],active_slots=[],channels=[])
+                        self.update(i,status='varrendo (simulado)' if self.simulate else 'varrendo',tuning_center=center,band_index=window.band,band_count=band_count,band_start_hz=window.lo,band_stop_hz=window.hi,frequency=None,error=None,protocol=None,hold_remaining=None,fm_backend=None,fm_tone=None,recordings_live=[],active_slots=[],channels=[])
                         if smart:
                             wanted=smart.desired(nominal)
                             if current_gain!=wanted:current_gain=radio.set_gain(wanted)
@@ -168,7 +196,7 @@ class App:
                                 radio.tune(center)
                                 radio.read(max(16384,int(rate*self.cfg['settle_ms']/1000)//512*512))
                             sets=[];spectra=[];clip=0;sample_blocks=[]
-                            fm_band=bool(self.cfg.get('automatic_fm_enabled') and 'fm' in r['protocols'])
+                            fm_band=bool((self.cfg.get('automatic_fm_enabled') or r.get('recording_policy')=='record') and 'fm' in r['protocols'])
                             block_n=nfft*(64 if fm_band else 16)
                             for j in range(2):
                                 if radio:z,c=radio.read(block_n);clip=max(clip,c)
@@ -291,6 +319,9 @@ class App:
                     sweep+=1
                     self.update(i,sweep_seconds=round(time.monotonic()-sweep_start,2),sweep_complete=completed==len(centers),sweeps=sweep)
             except Exception as e:
+                if self.stop.is_set():
+                    self.update(i,status='encerrando',error=None)
+                    break
                 LOG.exception('RTL %s',i);self.update(i,status='erro',error=str(e))
                 # Release the failed reader before touching USB. Never reset while decoding.
                 if radio:radio.close();radio=None
@@ -321,6 +352,7 @@ def validate(c):
     defaults(c)
     validate_audio_gain(c)
     validate_afc(c)
+    validate_receivers(c)
     validate_gain_config(c)
     if type(c.setdefault('multichannel_enabled',False)) is not bool:raise ValueError('multichannel_enabled deve ser booleano')
     if type(c.setdefault('max_channels_per_rtl',4)) is not int or not 1<=c['max_channels_per_rtl']<=4:raise ValueError('1 a 4 canais por RTL')
@@ -339,17 +371,17 @@ def validate(c):
     ids=[r['id'] for r in c['receivers']];serials=[r['serial'] for r in c['receivers']]
     if len(set(ids))!=len(ids) or len(set(serials))!=len(serials):raise ValueError('IDs e seriais devem ser únicos')
     if c['sample_rate']!=2400000 or not 1<=c['step_hz']<=2000000:raise ValueError('sample rate fixo 2.4 MS/s e passo até 2 MHz')
-    if not all(0<r['start_hz']<r['stop_hz'] for r in c['receivers']):raise ValueError('faixas inválidas')
     if not 1<=c['hold_seconds']<=60 or not 3<=c['snr_db']<=30:raise ValueError('hold/SNR inválidos')
     if not all(3<=r.get('snr_db',c['snr_db'])<=30 for r in c['receivers']):raise ValueError('SNR individual inválido')
     if c.get('fm_backend','rtl_fm') not in ('rtl_fm','dsd-neo'):raise ValueError('Motor FM inválido')
     if c['recording_enabled']:
         if not c['authorized_fm_hz']:raise ValueError('Cadastre frequências FM autorizadas antes de habilitar gravação')
-    if c['recording_enabled'] or c.get('automatic_fm_enabled'):
+        if any(type(hz) is not int or not any('fm' in recording_protocols_for_interval(r,hz) for r in c['receivers']) for hz in c['authorized_fm_hz']):raise ValueError('Frequência FM autorizada fora das faixas configuradas')
+    if c['recording_enabled'] or c.get('automatic_fm_enabled') or has_recording_mode(c,{'fm'}):
         import webrtcvad
         if not shutil.which('rtl_fm'):raise ValueError('rtl_fm ausente; instale rtl-sdr')
 
-def handler(app,password,listener_file=accounts.FILE):
+def handler(app,password,listener_file=accounts.FILE,on_restart=None):
     class H(BaseHTTPRequestHandler):
         def auth(self):
             self.role=accounts.authenticate(self.headers.get('Authorization',''),password,listener_file)
@@ -376,11 +408,16 @@ def handler(app,password,listener_file=accounts.FILE):
                     if snapshot is not None and not 0<=snapshot<=2**63-1:raise ValueError('Snapshot inválido.')
                     with app.connect() as d:return self.reply(archive.record_page(d,hz,page,snapshot))
                 except (ValueError,TypeError) as e:return self.reply({'error':str(e)},code=400)
-            if p in ('/api/status','/api/hits') and self.role!='admin':
+            if p in ('/api/status','/api/hits','/api/devices') and self.role!='admin':
                 return self.reply({'error':'Acesso restrito ao administrador'},code=403)
+            if p=='/api/devices':
+                devices=inventory()
+                with app.lock:
+                    configured={r['serial']:r['id'] for r in app.cfg['receivers']}
+                return self.reply([dict(d,configured_id=configured.get(d['serial']),unique=bool(d['serial']) and sum(x['serial']==d['serial'] for x in devices)==1) for d in devices])
             if p=='/api/status':
                 with app.connect() as d:names={str(r[0]):r[1] for r in d.execute('SELECT channel_hz,name FROM frequency_names')}
-                with app.lock:return self.reply({'simulation':app.simulate,'receivers':list(app.state.values()),'config':app.cfg,'paused':list(app.pause),'decoder':app.decoder,'disk_free_bytes':shutil.disk_usage(app.base).free,'frequency_names':names,'cpu_load':round(app.cpu_load,1)})
+                with app.lock:return self.reply({'simulation':app.simulate,'receivers':list(app.state.values()),'config':app.cfg,'paused':list(app.pause),'decoder':app.decoder,'disk_free_bytes':shutil.disk_usage(app.base).free,'frequency_names':names,'cpu_load':round(app.cpu_load,1),'authorization_revision':authorization_revision(app.cfg),'range_edit_revision':range_edit_revision(app.cfg),'restart_requested':app.restart_requested})
             if p=='/api/hits':
                 with app.connect() as d:return self.reply([dict(x) for x in d.execute('SELECT * FROM hits ORDER BY id DESC LIMIT 200')])
             if p.startswith('/audio/'):
@@ -403,11 +440,22 @@ def handler(app,password,listener_file=accounts.FILE):
             if self.headers.get('Content-Type','').split(';')[0]!='application/json':return self.reply({'error':'JSON obrigatório'},code=415)
             try:
                 n=int(self.headers.get('Content-Length','0'))
-                if not 0<n<=8192:raise ValueError('tamanho inválido')
+                if not 0<n<=131072:raise ValueError('tamanho inválido')
                 data=json.loads(self.rfile.read(n));action=data['action']
                 with app.lock:
+                    if app.restart_requested:raise ValueError('Serviço reiniciando. Aguarde.')
                     if action in ('frequency_name','tg_name'):
                         with app.connect() as d:archive.set_name(d,data)
+                    elif action in ('bands','add_receiver','remove_receiver'):
+                        topology=action!='bands'
+                        candidate=receiver_candidate(app.cfg,data,inventory() if action=='add_receiver' else (),app.next_receiver_id() if topology else None)
+                        validate(candidate)
+                        affected=None if topology or authorization_revision(candidate)!=authorization_revision(app.cfg) else {data['id']}
+                        app.apply_candidate(candidate,restart=topology,recheck=affected)
+                    elif action=='authorizations':
+                        candidate=authorization_candidate(app.cfg,data)
+                        validate(candidate)
+                        app.apply_candidate(candidate)
                     elif action in ('pause','resume','skip','settings'):
                         i=int(data['id']);r=next(x for x in app.cfg['receivers'] if x['id']==i)
                         if action=='pause':app.pause.add(i)
@@ -427,7 +475,7 @@ def handler(app,password,listener_file=accounts.FILE):
                             validate_receiver_gain(candidate)
                             if candidate['gain_mode']!='manual' and not app.cfg.get('multichannel_enabled',False):
                                 raise ValueError('Ative o modo multicanal antes de usar AGC RF')
-                            previous=dict(r);r.update(candidate)
+                            previous=dict(r);r.clear();r.update(candidate)
                             try:app.saveconfig()
                             except OSError:
                                 r.clear();r.update(previous);raise ValueError('Não foi possível salvar o ganho RF')
@@ -470,7 +518,11 @@ def handler(app,password,listener_file=accounts.FILE):
                         if not 0<=i<len(app.cfg['blacklist']):raise ValueError('índice inválido')
                         app.cfg['blacklist'].pop(i);app.saveconfig()
                     else:raise ValueError('ação desconhecida')
-                self.reply({'ok':True})
+                restart=action in ('add_receiver','remove_receiver')
+                try:self.reply({'ok':True,'restart':restart})
+                finally:
+                    if restart and on_restart:threading.Thread(target=on_restart,daemon=True).start()
+            except AuthorizationConflict as e:self.reply({'error':str(e),'conflicts':e.conflicts,'confirm_conflicts':e.token},code=400)
             except (ValueError,KeyError,TypeError,StopIteration,IndexError) as e:self.reply({'error':str(e)},code=400)
         def log_message(self,*a):pass
     return H
@@ -483,7 +535,7 @@ def main():
     if not password and (not a.simulate or cfg['bind'] not in ('127.0.0.1','::1','localhost')):raise SystemExit('Senha obrigatória para acesso externo; prefira túnel SSH.')
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
     app=App(cfg,base,a.simulate)
-    server=ThreadingHTTPServer((cfg['bind'],a.port or cfg['port']),handler(app,password))
+    server=ThreadingHTTPServer((cfg['bind'],a.port or cfg['port']),handler(app,password,on_restart=lambda:server.shutdown()))
     app.launch();LOG.info('HTTP na porta %s; simulação=%s',server.server_port,a.simulate)
     def terminate(signum,frame):
         # Avoid server.shutdown() from the very thread running serve_forever().
@@ -499,4 +551,7 @@ def main():
             thread.join(max(0,deadline-time.monotonic()))
         if any(thread.is_alive() for thread in app.threads):
             LOG.warning('Encerramento: ainda há receptores aguardando finalização')
+    if app.restart_requested:
+        LOG.info('Topologia RTL alterada. Reiniciando pelo systemd (status 75).')
+        raise SystemExit(75)
 if __name__=='__main__':main()

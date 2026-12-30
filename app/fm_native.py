@@ -1,4 +1,5 @@
 """Experimental FM path using native rtl_fm, on explicit channels and positively classified authorized FM ranges."""
+from receiver_ranges import receiver_ranges, contains, contains_interval, recording_protocols_for_interval
 from decoder_paths import decoder_bin
 import datetime as dt
 import logging
@@ -34,7 +35,7 @@ def fm_candidates(cfg, r, center, spectra):
     usable = (abs(f-center)>3500)&(abs(f-center)<=step/2+50000)
     result = []
     for hz in cfg['authorized_fm_hz']:
-        if not r['start_hz']<=hz<=r['stop_hz'] or abs(hz-center)>step/2+50000:
+        if 'fm' not in recording_protocols_for_interval(r,hz) or abs(hz-center)>step/2+50000:
             continue
         band = usable & (abs(f-hz)<=4500)
         if not band.any():

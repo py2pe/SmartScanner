@@ -91,7 +91,8 @@ class FMNative(unittest.TestCase):
         c=self.cfg()
         with tempfile.TemporaryDirectory() as tmp:
             base=pathlib.Path(tmp)
-            with sqlite3.connect(base/'scanner.sqlite3') as db:
+            from scanner import ClosingConnection
+            with sqlite3.connect(base/'scanner.sqlite3',factory=ClosingConnection) as db:
                 db.execute('CREATE TABLE recordings(id INTEGER PRIMARY KEY,time TEXT,receiver INT,hz INT,protocol TEXT,path TEXT,duration REAL)')
                 db.execute("INSERT INTO recordings VALUES(1,'past',1,151000000,'fm','test.wav',1)")
             app=App(c,base,True)

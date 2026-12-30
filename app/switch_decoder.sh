@@ -5,7 +5,7 @@ base=/opt/sdr-smartscanner
 prefix="$base/decoder-v094-5a241e3"
 link="$base/decoder-current"
 service=sdr-smartscanner
-grep -Fq 'v0.9.4 beta' "$base/app/web/index.html" || { echo 'Requer app v0.9.4.'; exit 1; }
+grep -Eq 'v0\.9\.(4 beta|5 RC1)' "$base/app/web/index.html" || { echo 'Requer app v0.9.4.'; exit 1; }
 exec 8>"$base/.decoder-v094-upgrade.lock"; flock -n 8 || { echo 'Atualização em andamento.'; exit 1; }
 [[ ! -e "$link" || -L "$link" ]] || { echo 'Seleção não é link simbólico; abortando.'; exit 1; }
 old=''

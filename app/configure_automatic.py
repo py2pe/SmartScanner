@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Configure explicitly authorized digital ranges while service is stopped."""
+from receiver_ranges import receiver_ranges, contains, contains_interval, recording_protocols_for_interval
 import argparse,json,os,pathlib,tempfile,subprocess
 from auto_digital import PROTOCOLS,validate_auto
 
@@ -21,7 +22,7 @@ if a.disable:
 else:
     receivers={r['id']:r for r in cfg['receivers']}
     if a.all_configured_ranges:
-        ranges=[(r['id'],r['start_hz'],r['stop_hz']) for r in receivers.values()]
+        ranges=[(r['id'],lo,hi) for r in receivers.values() for lo,hi in receiver_ranges(r)]
     else:
         try:ranges=[tuple(map(int,s.split(':'))) for s in a.scope]
         except ValueError:p.error('Use ID:INICIO_HZ:FIM_HZ')
@@ -29,7 +30,7 @@ else:
     for item in ranges:
         if len(item)!=3 or item[0] not in receivers:p.error('Intervalo ou RTL inválido')
         rid,lo,hi=item
-        protos=sorted(PROTOCOLS.intersection(receivers[rid]['protocols']))
+        protos=sorted(PROTOCOLS.intersection(recording_protocols_for_interval(receivers[rid],lo,hi)))
         if protos:scopes.append(dict(receiver=rid,start_hz=lo,stop_hz=hi,protocols=protos))
     cfg.update(automatic_digital_enabled=True,automatic_digital_scopes=scopes)
     cfg.setdefault('automatic_probe_seconds',4)

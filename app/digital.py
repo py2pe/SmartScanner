@@ -1,4 +1,5 @@
 """Opt-in experimental clear digital voice bridge (pinned DSD-neo patch)."""
+from receiver_ranges import receiver_ranges, contains, contains_interval, recording_protocols_for_interval
 from decoder_paths import decoder_bin
 import datetime as dt
 import json
@@ -59,8 +60,8 @@ def merge_metadata(target, observed):
 
 def authorized_match(cfg,r,hz):
     if not cfg.get('digital_enabled',False):return None
-    choices=[a for a in cfg.get('digital_authorized',[]) if r['start_hz']<=a['hz']<=r['stop_hz']
-             and abs(a['hz']-hz)<=2500 and (a['mode']=='auto' or a['mode'] in r['protocols'])]
+    choices=[a for a in cfg.get('digital_authorized',[]) if contains(r,a['hz'])
+             and abs(a['hz']-hz)<=2500 and (recording_protocols_for_interval(r,a['hz'])&PROTOCOLS if a['mode']=='auto' else a['mode'] in recording_protocols_for_interval(r,a['hz']))]
     return min(choices,key=lambda a:abs(a['hz']-hz),default=None)
 
 def validate_digital(cfg):
@@ -72,8 +73,8 @@ def validate_digital(cfg):
         if type(hz) is not int or not 1<=hz<=1800000000 or mode not in MODES or hz in seen:
             raise ValueError('Frequência digital autorizada inválida ou duplicada')
         seen.add(hz)
-        if not any(r['start_hz']<=hz<=r['stop_hz'] and (mode=='auto' or mode in r['protocols']) for r in cfg['receivers']):
-            raise ValueError('Frequência ou protocolo digital fora das faixas configuradas')
+        if not any((recording_protocols_for_interval(r,hz)&PROTOCOLS if mode=='auto' else mode in recording_protocols_for_interval(r,hz)) for r in cfg['receivers']):
+            raise ValueError(f'Digital {hz/1e6:g} MHz ({mode.upper()}): frequência ou protocolo fora das faixas configuradas')
     if cfg.get('digital_enabled',False) and not entries:raise ValueError('Autorize frequências digitais próprias primeiro')
 
 class Segment:

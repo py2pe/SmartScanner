@@ -1,4 +1,5 @@
 """Range-authorized automatic digital voice discovery, bounded per-receiver scheduler."""
+from receiver_ranges import receiver_ranges, contains, contains_interval, recording_policy, recording_protocols_for_interval
 from dataclasses import dataclass
 import time
 
@@ -13,10 +14,10 @@ def validate_auto(cfg):
         r=receivers.get(s.get('receiver'))
         a,b=s.get('start_hz'),s.get('stop_hz')
         protos=s.get('protocols')
-        if not r or type(a) is not int or type(b) is not int or not r['start_hz']<=a<b<=r['stop_hz']:
-            raise ValueError('Escopo automático fora da faixa do receptor')
-        if not isinstance(protos,list) or not protos or not set(protos)<=PROTOCOLS.intersection(r['protocols']):
-            raise ValueError('Protocolos do escopo automático inválidos')
+        if not r or type(a) is not int or type(b) is not int or not contains_interval(r,a,b):
+            raise ValueError(f'Escopo digital RTL{s.get("receiver")}: {a}–{b} Hz fora da faixa')
+        if not isinstance(protos,list) or not protos or not set(protos)<=PROTOCOLS.intersection(recording_protocols_for_interval(r,a,b)):
+            raise ValueError(f'Escopo digital RTL{s.get("receiver")}: protocolos incompatíveis em {a}–{b} Hz')
     if cfg.get('automatic_digital_enabled',False) and not scopes:
         raise ValueError('Cadastre intervalos autorizados para gravação automática')
     if not 2<=float(cfg.get('automatic_probe_seconds',4))<=12:
@@ -25,12 +26,15 @@ def validate_auto(cfg):
         raise ValueError('Intervalo de nova tentativa inválido')
 
 def scoped_protocols(cfg,r,hz):
+    eligible=recording_protocols_for_interval(r,hz)&PROTOCOLS
+    if not eligible:return set()
+    if recording_policy(r,hz)=='record':return eligible
     if not cfg.get('automatic_digital_enabled',False):return set()
     result=set()
     for s in cfg.get('automatic_digital_scopes',[]):
         if s['receiver']==r['id'] and s['start_hz']<=hz<=s['stop_hz']:
             result.update(s['protocols'])
-    return result.intersection(r['protocols']).intersection(PROTOCOLS)
+    return result&eligible
 
 def entry_valid(cfg,r,entry):
     if not entry.get('automatic'):return False

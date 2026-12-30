@@ -1,8 +1,8 @@
-# SmartScanner by Junior v0.9.4 beta — multicanal
-Atualização do motor DSD-neo; preserva a configuração existente. O ganho manual continua padrão para instalações sem seleção de modo. Os modos automáticos exigem multicanal.
+# SmartScanner by Junior v1.0.0 — multifaixas e multicanal
+Motor DSD-neo fixado na revisão homologada 5a241e3; configuração por faixa e receptor. O ganho manual continua padrão para instalações sem seleção de modo. Os modos automáticos exigem multicanal.
 
-## Distribuição em revisão
-Este repositório contém a aplicação v0.9.4 e receitas de build local, sem árvores ou binários de terceiros. Veja [instalação](INSTALACAO.md).
+## Distribuição
+Este repositório contém a aplicação v1.0.0 e receitas de build local, sem árvores ou binários de terceiros. Veja [instalação](INSTALACAO.md).
 
 ## Teste offline antes de ativar
 O teste lê o fixture DMR sintético do código-fonte local do DSD-neo e combina quatro portadoras por janela virtual. Usa DSD-neo-smartscanner-meta de verdade, a ponte de áudio, o canalizador da nova versão e WAVs em diretório isolado. Não abre receptores nem toca no banco de produção. O modo clássico deve permanecer ativo. Para testar sem concorrência da produção (há breve interrupção), como root:
@@ -25,7 +25,7 @@ Abra a interface, Ctrl+F5. Em Receptores, ajuste “Canais (1–4)” individual
 - Mantém hold configurado por frequência, validação de voz e escopos de frequências autorizadas existentes. Sem chaves ou desbloqueio de comunicações criptografadas.
 - Um decodificador DMR por portadora, duas gravações independentes conforme atividade de cada slot. No modo multicanal, limite contínuo de 180s em DMR/P25P2 bloqueia apenas aquele slot (registro persistente removível em Bloqueios), e não o outro slot. Bloqueios antigos de frequência continuam válidos. FM e demais protocolos mantêm bloqueio de frequência. No modo clássico, mantém comportamento legado.
 - Não abre novos decodificadores acima de 85% CPU total amostrada ou com memória disponível abaixo de 512 MiB; não mata áudio ativo para reduzir CPU. Limites de fila individual (600ms) e do leitor USB (1s). Se consumidor lento encher fila, encerra apenas seu canal; se aquisição não acompanhar banda larga, encerra janela e reabre leitor. Watchdog segue limitado a erros IQ do dispositivo, não à sobrecarga de CPU.
-- A interface mostra quatro posições fixas por RTL, frequência, nome, protocolo, estado, duração de áudio efetivamente acumulado por gravação (separada por slot DMR/P25P2) e hold restante. No modo clássico só a posição 1 é utilizada; demais posições desativadas. Atualização a cada 2 s. Gravações/ouvintes/pesquisa/nomes/metadados/retensão permanecem.
+- A interface mostra quatro posições fixas por RTL, frequência, nome, protocolo, estado, duração de áudio efetivamente acumulado por gravação (separada por slot DMR/P25P2) e hold restante. No modo clássico só a posição 1 é utilizada; demais posições desativadas. Atualização a cada 2 s. Gravações/ouvintes/pesquisa/nomes/metadados/retenção permanecem.
 
 ## Ganho adaptativo e AFC
 

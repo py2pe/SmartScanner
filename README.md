@@ -1,27 +1,29 @@
 # SmartScanner by Junior
 
-**Scanner SDR multicanal para Linux — v0.9.4 beta**
+**Scanner SDR multifaixas e multicanal para Debian 13 — v1.0.0**
 
 Projeto de recepção passiva, descoberta de sinais e gravação de voz autorizada com interface web em português do Brasil. Desenvolvido para operar continuamente com receptores RTL-SDR independentes.
 
 > Distribuição em código-fonte; não contém gravações reais, credenciais, binários ou árvores de código de terceiros. O instalador baixa dependências fixadas diretamente de seus autores. Leia as ressalvas de licenciamento antes de redistribuir motores compilados.
 
+**[English documentation](README.en.md)** · [Guia de instalação](docs/INSTALACAO.md) · [Histórico](docs/CHANGELOG.md)
+
 ## Interface
 
-[**Demonstração HTML da interface**](docs/telas/demo.html) — baixe o arquivo e abra no navegador. Usa os próprios componentes da v0.9.4 com dados sintéticos; não acessa rádio ou servidor. Inclui o painel multicanal e a lista de gravações com pesquisa. Áudios e alterações de configuração não estão disponíveis na demo. Capturas PNG/JPEG serão adicionadas após renderização em navegador compatível.
+[**Demonstração HTML da interface**](docs/telas/demo.html) — baixe o arquivo e abra no navegador. Usa os próprios componentes da v0.9.4 com dados sintéticos; não acessa rádio ou servidor. Inclui o painel multicanal e a lista de gravações com pesquisa. Áudios e alterações de configuração não estão disponíveis na demo. A interface atual permite cadastrar receptores, faixas, protocolos e permissões na mesma tela.
 
 ## Recursos
 
 - AGC RF manual, nativo ou inteligente por janela, configurável por RTL; proteção de clipping e ajuste conservador de ganho.
 - AFC individual para canais estreitos, classificação FM/digital reforçada, prevenção de candidatos duplicados e ganho de áudio digital por protocolo.
-- Quatro RTL-SDR identificados por serial; faixas, ganho, PPM e SNR configuráveis.
+- Um ou mais RTL-SDR identificados por serial único; múltiplas faixas, ganho, PPM e SNR configuráveis por receptor.
 - Janelas de aproximadamente 2 MHz, aquisição IQ de 2,4 MS/s e análise espectral.
 - Modo clássico ou multicanal beta: até quatro portadoras por RTL, até 16 no conjunto; DMR com slots 1 e 2 separados.
 - FM estreita, DMR, P25 Phase 1 e 2, NXDN e TETRA, conforme o motor externo e o sinal recebido.
 - Distingue candidatos RF de voz válida; hold de 15 s após a última voz; bloqueio de gravação contínua de 180 s, configurável.
 - WAV, SQLite, busca por frequência, paginação de 50 ligações, retenção de 100 gravações por frequência agrupada; descarte de novas gravações inferiores a 2 s.
 - Metadados TG/GSSI, CC, NAC, RAN, ID de origem, slot, CTCSS/DCS quando disponíveis; cadastro de nomes de frequência e TG.
-- Painel administrativo e perfil ouvinte de consulta; contas geridas por SSH; atualização manual ou em tempo real.
+- Painel administrativo: inventário USB, adição/remoção de RTLs, protocolos e consentimento de gravação por faixa e perfil ouvinte de consulta; contas geridas por SSH; atualização manual ou em tempo real.
 - Recuperação de falhas IQ por watchdog USB identificado pelo serial.
 
 ## Como funciona
@@ -44,23 +46,26 @@ Cada RTL captura uma janela de RF por vez. Enquanto houver canais ativos, perman
 ```bash
 sudo apt update
 sudo apt install -y git
-git clone https://github.com/py2pe/SmartScanner.git
+git clone --branch v1.0.0 --depth 1 https://github.com/py2pe/SmartScanner.git
 cd SmartScanner
-sudo bash install.sh
+sudo bash install.sh --jobs 1
+sudo systemctl enable --now sdr-smartscanner
 ```
 
-O instalador compila o DSD-neo e a ponte local, instala dependências, roda testes e solicita senha admin. O serviço fica parado até configurar os RTLs e as autorizações. Não sobrescreve instalações existentes. Veja o [guia completo](docs/INSTALACAO.md).
+O instalador compila o DSD-neo e a ponte local, instala dependências, roda testes e solicita senha admin. O serviço fica parado até a inicialização explícita; o instalador lista os RTLs detectados e inicia sem receptores cadastrados. Após iniciar, o administrador configura os RTLs, faixas, protocolos e gravação na mesma tela web. Não sobrescreve instalações existentes. Abra a URL informada pelo instalador em outro computador da LAN, entre como admin e clique em **Adicionar receptor USB**. Por padrão, o instalador escolhe um IPv4 privado inequívoco, ou localhost se não conseguir. Não redirecione a porta para a internet: HTTP Basic não cifra as credenciais. Veja o [guia completo](docs/INSTALACAO.md).
 
 ## Comece aqui
 
-- [Instalação, configuração e demonstração sem hardware](docs/INSTALACAO.md)
+- [Instalação limpa e configuração de receptores](docs/INSTALACAO.md)
+- [Atualização de instalações anteriores](docs/ATUALIZACAO.md)
+- [Validação e limites conhecidos](docs/VALIDACAO.md)
 - [Arquitetura, limites e teste multicanal](docs/ARQUITETURA.md)
 - [Operação e manutenção](docs/OPERACAO.md)
 - [Dependências, créditos e revisão de licenças](docs/LICENCAS.md)
 
 ## Estado da versão
 
-A atualização v0.9.4 foi validada no servidor com 89 testes automatizados e quatro portadoras DMR sintéticas em paralelo, sem atraso observado, com o DSD-neo atualizado. O instalador limpo é novo e precisa ser validado em Debian 13 limpo. Na v0.9.2, o operador relatou melhora na identificação de P25 e na decodificação de NXDN fraco com AGC inteligente, e operação satisfatória no servidor. FM, DMR, P25 Phase 1, NXDN e TETRA têm relatos de recepção real; P25 Phase 2 ainda requer validação RF completa. O limite de 16 portadoras é de projeto, não garantia de capacidade em qualquer ambiente. A interface mantém a indicação beta.
+A v1.0.0 consolida a RC3 aprovada pelo autor em 29/12/2026: 118 testes de aplicação + 3 de recuperação, atualização e instalação limpa em Debian 13.8 amd64/VirtualBox, detecção de RTL-SDR Blog V4, acesso pela LAN, configuração de várias faixas e gravação FM, DMR e TETRA em RF autorizado. O ensaio offline executou quatro decodificadores DMR reais com IQ sintético, 4/4 com WAV válido. O multicanal conserva a indicação beta: quatro canais RF simultaneamente gravando, P25 Phase 2 em RF, estabilidade longa e múltiplos USB físicos em paralelo ainda não foram integralmente homologados nesta versão. Veja [validação](docs/VALIDACAO.md).
 
 Veja [histórico de versões](docs/CHANGELOG.md) e [configuração do AGC](docs/OPERACAO.md#ganho-rf-e-afc). O ganho manual continua como padrão.
 

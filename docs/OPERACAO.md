@@ -1,4 +1,6 @@
-# Operação e manutenção
+# Operação e manutenção — v1.0.0
+
+Configure ou altere faixas, protocolos e gravação na mesma tela **Receptores → Adicionar receptor USB / Editar faixas e gravação**. Para suspender a gravação de uma faixa, escolha **Somente varredura** e salve. Comandos legados de autorização não desativam a política de gravação por faixa. Veja [instalação e configuração](INSTALACAO.md).
 
 O painel admin apresenta cada RTL, quatro posições de canais, piso de ruído, clipping, ganho, PPM, SNR, espectro, progresso da varredura e candidatos. O modo clássico usa uma posição; o multicanal precisa de ativação explícita e pode começar com dois canais por dispositivo. Um RTL não escuta outras janelas enquanto segura canais ativos.
 
@@ -41,9 +43,9 @@ Não execute rtl_test enquanto o SmartScanner usa os mesmos dongles. O watchdog 
 Os scripts backup.sh, restore.sh e recovery.py são para instalação existente em /opt/sdr-smartscanner. Execute em janela de manutenção. O backup frio interrompe temporariamente o serviço, inclui dados, gravações e credenciais, e precisa ficar em armazenamento privado e protegido.
 
 ```bash
-bash backup.sh /root/smartscanner-backup.tar.gz
+sudo bash /opt/sdr-smartscanner/backup.sh /root/smartscanner-backup.tar.gz
 # Somente na máquina de destino já instalada, depois de conferir:
-bash restore.sh /root/smartscanner-backup.tar.gz --confirm-replace
+sudo bash /opt/sdr-smartscanner/restore.sh /root/smartscanner-backup.tar.gz --confirm-replace
 ```
 
 O restore valida arquivo, configuração e banco, e preserva o diretório de dados anterior. Nunca envie o backup para o GitHub.

@@ -25,3 +25,4 @@ libcurl4-openssl-dev
 libexpat1-dev
 usbutils
 udev
+iproute2

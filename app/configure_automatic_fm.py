@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Configure autonomous FM recording only in confirmed ranges, via SSH."""
+from receiver_ranges import receiver_ranges, contains, contains_interval, recording_protocols_for_interval
 import argparse,json,os,pathlib,subprocess,tempfile
 from fm_discovery import defaults,validate_fm_auto
 p=argparse.ArgumentParser()
@@ -17,7 +18,7 @@ st=path.stat();cfg=json.loads(path.read_text());defaults(cfg)
 if a.disable:cfg['automatic_fm_enabled']=False
 else:
     if a.all_configured_ranges:
-        ranges=[(r['id'],r['start_hz'],r['stop_hz']) for r in cfg['receivers'] if 'fm' in r['protocols']]
+        ranges=[(r['id'],lo,hi) for r in cfg['receivers'] for lo,hi in receiver_ranges(r) if 'fm' in recording_protocols_for_interval(r,lo,hi)]
     else:
         try:ranges=[tuple(map(int,s.split(':'))) for s in a.scope]
         except ValueError:p.error('Use ID:INICIO_HZ:FIM_HZ')

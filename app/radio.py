@@ -47,6 +47,7 @@ class NativeRTL:
             'rtlsdr_set_agc_mode':([C.c_void_p,C.c_int],C.c_int),
             'rtlsdr_set_tuner_gain_mode':([C.c_void_p,C.c_int],C.c_int),
             'rtlsdr_set_tuner_gain':([C.c_void_p,C.c_int],C.c_int),
+            'rtlsdr_get_tuner_type':([C.c_void_p],C.c_int),
             'rtlsdr_get_tuner_gains':([C.c_void_p,C.POINTER(C.c_int)],C.c_int),
             'rtlsdr_reset_buffer':([C.c_void_p],C.c_int),
             'rtlsdr_read_async':([C.c_void_p,CALLBACK,C.c_void_p,C.c_uint32,C.c_uint32],C.c_int),
@@ -69,6 +70,7 @@ class NativeRTL:
             if n<=0:raise RuntimeError('Nenhum ganho disponível')
             g=(C.c_int*n)();self._check(self.lib.rtlsdr_get_tuner_gains(self.ptr,g),'get_tuner_gains')
             self.gains=sorted(set(g));self.current_gain=None
+            self.tuner={0:'desconhecido',1:'E4000',2:'FC0012',3:'FC0013',4:'FC2580',5:'R820T',6:'R828D'}.get(self.lib.rtlsdr_get_tuner_type(self.ptr),'desconhecido')
             if mode!='native':self.set_gain(gain)
         except BaseException:
             self.close();raise
@@ -104,7 +106,7 @@ class NativeRTL:
         if self.thread.is_alive():raise RuntimeError('cancelamento assíncrono não respondeu')
         self.thread=None
     def gain_info(self):
-        return {'steps':[v/10 for v in self.gains],'current':self.current_gain,'mode':self.mode}
+        return {'steps':[v/10 for v in self.gains],'current':self.current_gain,'mode':self.mode,'tuner':getattr(self,'tuner',None)}
     def set_gain(self,gain):
         if self.mode=='native':raise ValueError('Ganho manual indisponível em AGC nativo')
         target=min(self.gains,key=lambda x:abs(x-gain*10))

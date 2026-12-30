@@ -1,3 +1,5 @@
+> Guia histórico exclusivo da v0.9.4. Para v1.0.0, consulte [atualização](ATUALIZACAO.md).
+
 # SmartScanner by Junior v0.9.4 beta — atualização isolada do DSD-NEO
 
 Requer instalação funcional v0.9.3 em Debian 13 amd64. Não é um instalador
